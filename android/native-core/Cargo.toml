@@ -1,0 +1,25 @@
+[package]
+name = "soundbridge-android-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Zero-GC native Rust audio receiver & AAudio low-latency playback engine for Android 10 (Realme 5i)"
+
+[lib]
+name = "soundbridge_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soundbridge-protocol.workspace = true
+soundbridge-codec.workspace = true
+ringbuf.workspace = true
+serde.workspace = true
+hex.workspace = true
+log.workspace = true
+rand.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+serde_json.workspace = true
+jni = "0.21"
+ndk = { version = "0.9.0", default-features = false, features = ["audio", "api-level-29"] }
+android_logger = "0.14"

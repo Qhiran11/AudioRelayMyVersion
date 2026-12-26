@@ -1,0 +1,11 @@
+[package]
+name = "soundbridge-codec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Unified low-latency audio codecs (Raw PCM16 for USB RNDIS & Pure-Rust Opus for Wi-Fi LAN)"
+
+[dependencies]
+soundbridge-protocol.workspace = true
+rusty-opus.workspace = true
+thiserror.workspace = true

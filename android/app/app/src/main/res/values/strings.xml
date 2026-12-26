@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SoundBridge</string>
+    <string name="status_idle">Siap — Belum Tersambung</string>
+    <string name="btn_connect">Sambungkan ke Laptop</string>
+    <string name="btn_disconnect">Putuskan Koneksi</string>
+    <string name="btn_pair">Pair Laptop (QR / PIN)</string>
+    <string name="btn_usb_tether">Buka USB Tethering</string>
+    <string name="btn_battery_whitelist">Whitelist Baterai Realme UI</string>
+    <string name="btn_app_info">Info Aplikasi (Aktifkan BG)</string>
+</resources>

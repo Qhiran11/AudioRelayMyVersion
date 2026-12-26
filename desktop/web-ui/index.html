@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SoundBridge Desktop Dashboard</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --card: #111827;
+    --border: #1f2937;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --accent: #10b981;
+    --accent-dim: rgba(16, 185, 129, 0.14);
+    --warn: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
+  .wrap { max-width: 920px; margin: 0 auto; display: grid; gap: 18px; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  h1 { margin: 0; font-size: 1.4rem; display: flex; align-items: center; gap: 10px; }
+  .badge { font-size: 0.8rem; padding: 5px 12px; border-radius: 999px; font-weight: 600; background: var(--border); color: var(--muted); }
+  .badge.live { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(16,185,129,0.4); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .card h2 { margin: 0 0 12px 0; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .stat-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 0.92rem; }
+  .stat-row:last-child { border-bottom: none; }
+  .val { font-weight: 600; color: var(--text); }
+  .btn { cursor: pointer; border: none; border-radius: 9px; padding: 9px 14px; font-weight: 600; font-size: 0.88rem; transition: opacity .15s; }
+  .btn:hover { opacity: 0.88; }
+  .btn-primary { background: var(--accent); color: #052e16; }
+  .btn-secondary { background: #1e293b; color: var(--text); border: 1px solid #334155; }
+  .btn-danger { background: rgba(239,68,68,0.16); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+  .qr-box { background: #fff; padding: 12px; border-radius: 12px; display: inline-block; margin-top: 8px; }
+  .pin { font-size: 2rem; font-weight: 800; letter-spacing: 0.25em; color: var(--accent); margin: 8px 0; font-family: ui-monospace, monospace; }
+  select, input[type="checkbox"] { accent-color: var(--accent); }
+  select { width: 100%; background: #0f172a; color: var(--text); border: 1px solid #334155; border-radius: 8px; padding: 8px; margin-top: 4px; }
+  label.toggle { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; font-size: 0.9rem; cursor: pointer; }
+  .list-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #0f172a; border-radius: 8px; margin-bottom: 8px; font-size: 0.88rem; }
+  .mono { font-family: ui-monospace, monospace; font-size: 0.84rem; color: #cbd5e1; }
+  .hint { font-size: 0.82rem; color: var(--muted); line-height: 1.45; margin-top: 8px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>SoundBridge <span id="statusBadge" class="badge">Standby</span></h1>
+    <div style="display:flex; gap:8px;">
+      <button class="btn btn-secondary" onclick="togglePause()" id="pauseBtn">Pause Audio</button>
+      <button class="btn btn-danger" onclick="disconnectClient()" id="discBtn" style="display:none;">Disconnect</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Live Stream Telemetry</h2>
+      <div class="stat-row"><span>Client</span><span class="val" id="tClient">-</span></div>
+      <div class="stat-row"><span>Transport</span><span class="val" id="tTransport">Standby</span></div>
+      <div class="stat-row"><span>Codec</span><span class="val" id="tCodec">-</span></div>
+      <div class="stat-row"><span>Client Buffer</span><span class="val" id="tBuffer">0 ms</span></div>
+      <div class="stat-row"><span>Packets Sent / Lost</span><span class="val" id="tPackets">0 / 0</span></div>
+      <div class="stat-row"><span>Audio Source</span><span class="val" id="tDevice" style="text-align:right;max-width:60%;">-</span></div>
+      <div class="stat-row"><span>DTX Power Save</span><span class="val" id="tDtx">Active</span></div>
+    </div>
+
+    <div class="card">
+      <h2>One-Time Pairing (TOFU)</h2>
+      <div id="pairActive" style="display:none; text-align:center;">
+        <div class="qr-box" id="qrContainer"></div>
+        <div class="pin" id="pinText">------</div>
+        <div class="hint">Scan QR lewat kamera Realme 5i atau masukkan IP &amp; PIN di aplikasi Android. Berlaku <span id="pinRem">0</span> dtk.</div>
+      </div>
+      <div id="pairClosed">
+        <p class="hint">Pairing tertutup demi keamanan. Klik tombol di bawah untuk membuka jendela pairing selama 5 menit (cukup sekali per perangkat).</p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" onclick="openPairing()">Open Pairing QR / PIN</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Audio &amp; Quality Settings</h2>
+      <div style="margin-bottom:10px;">
+        <span style="font-size:0.85rem; color:var(--muted);">Windows Output Device (WASAPI Loopback)</span>
+        <select id="devSelect" onchange="saveSetting({preferred_audio_device: this.value})"></select>
+      </div>
+      <div style="margin-bottom:10px;">
+        <span style="font-size:0.85rem; color:var(--muted);">Wi-Fi Opus Bitrate</span>
+        <select id="bitrateSelect" onchange="saveSetting({wifi_bitrate_kbps: Number(this.value)})">
+          <option value="64">64 kbps (Ultra hemat 2.4 GHz padat)</option>
+          <option value="96">96 kbps (Seimbang)</option>
+          <option value="128">128 kbps (Rekomendasi - Jernih)</option>
+          <option value="192">192 kbps (Hi-Fi)</option>
+        </select>
+      </div>
+      <label class="toggle"><span>USB Mode: Raw PCM16 (0 ms codec delay)</span><input type="checkbox" id="chkUsbPcm" onchange="saveSetting({usb_prefer_pcm: this.checked})" /></label>
+      <label class="toggle"><span>Soft Limiter (Lindungi speaker HP)</span><input type="checkbox" id="chkLimiter" onchange="saveSetting({soft_limiter_enabled: this.checked})" /></label>
+      <label class="toggle"><span>DTX Silence Sleep (Hemat baterai saat hening)</span><input type="checkbox" id="chkDtx" onchange="saveSetting({dtx_silence_enabled: this.checked})" /></label>
+      <label class="toggle"><span>Start Automatically with Windows</span><input type="checkbox" id="chkAuto" onchange="saveSetting({autostart_enabled: this.checked})" /></label>
+    </div>
+
+    <div class="card">
+      <h2>Network Interfaces &amp; USB Protection</h2>
+      <div id="ifaceList"></div>
+      <div class="actions">
+        <button class="btn btn-secondary" onclick="protectUsbMetric()">Protect Internet from USB Tethering (Metric 999)</button>
+      </div>
+      <div class="hint" id="metricMsg">Agar saat USB Tethering HP dinyalakan, internet laptop tetap lewat Wi-Fi laptop (bukan kuota HP).</div>
+
+      <h2 style="margin-top:18px;">Trusted Devices</h2>
+      <div id="trustedList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let lastQr = "";
+let pausedState = false;
+
+async function refresh() {
+  try {
+    const res = await fetch('/api/status');
+    const d = await res.json();
+    const t = d.telemetry;
+    pausedState = t.audio_paused;
+
+    const badge = document.getElementById('statusBadge');
+    badge.textContent = t.connected ? `${t.transport} · ${t.codec}` : 'Standby';
+    badge.className = t.connected ? 'badge live' : 'badge';
+
+    document.getElementById('discBtn').style.display = t.connected ? 'inline-block' : 'none';
+    document.getElementById('pauseBtn').textContent = pausedState ? 'Resume Audio' : 'Pause Audio';
+
+    document.getElementById('tClient').textContent = t.connected ? `${t.client_name} (${t.client_addr})` : 'Waiting...';
+    document.getElementById('tTransport').textContent = t.transport;
+    document.getElementById('tCodec').textContent = t.connected ? `${t.codec} · ${t.bitrate_kbps} kbps` : '-';
+    document.getElementById('tBuffer').textContent = `${t.client_buffer_ms} ms`;
+    document.getElementById('tPackets').textContent = `${t.packets_sent} / ${t.client_lost_packets}`;
+    document.getElementById('tDevice').textContent = d.active_audio_device || '-';
+    document.getElementById('tDtx').textContent = t.dtx_sleeping ? 'Sleeping (Silent)' : 'Streaming';
+
+    document.getElementById('chkUsbPcm').checked = d.usb_prefer_pcm;
+    document.getElementById('chkLimiter').checked = d.soft_limiter_enabled;
+    document.getElementById('chkDtx').checked = d.dtx_silence_enabled;
+    document.getElementById('chkAuto').checked = d.autostart_enabled;
+    document.getElementById('bitrateSelect').value = String(d.wifi_bitrate_kbps);
+
+    // Populate audio devices dropdown only if changed
+    const sel = document.getElementById('devSelect');
+    const opts = [{name: 'default', label: 'Windows Default Playback Device'}].concat(
+      d.audio_devices.map(a => ({name: a.name, label: a.is_default ? `${a.name} (Default)` : a.name}))
+    );
+    if (sel.options.length !== opts.length) {
+      sel.innerHTML = '';
+      opts.forEach(o => {
+        const el = document.createElement('option');
+        el.value = o.name;
+        el.textContent = o.label;
+        sel.appendChild(el);
+      });
+    }
+    sel.value = d.preferred_audio_device || 'default';
+
+    // Pairing panel
+    if (t.pairing_pin && t.pairing_remaining_secs > 0) {
+      document.getElementById('pairActive').style.display = 'block';
+      document.getElementById('pairClosed').style.display = 'none';
+      document.getElementById('pinText').textContent = t.pairing_pin;
+      document.getElementById('pinRem').textContent = t.pairing_remaining_secs;
+      if (d.pair_qr_svg && d.pair_qr_svg !== lastQr) {
+        document.getElementById('qrContainer').innerHTML = d.pair_qr_svg;
+        lastQr = d.pair_qr_svg;
+      }
+    } else {
+      document.getElementById('pairActive').style.display = 'none';
+      document.getElementById('pairClosed').style.display = 'block';
+    }
+
+    // Interfaces
+    const ifEl = document.getElementById('ifaceList');
+    ifEl.innerHTML = d.interfaces.map(i =>
+      `<div class="list-item"><span>${i.is_usb_rndis ? '🔌 USB RNDIS' : '📶 Wi-Fi/LAN'} (${i.name})</span><span class="mono">${i.ip}:${d.udp_port}</span></div>`
+    ).join('') || '<div class="hint">Tidak ada antarmuka jaringan aktif.</div>';
+
+    // Trusted clients
+    const trEl = document.getElementById('trustedList');
+    trEl.innerHTML = d.trusted_clients.map(c =>
+      `<div class="list-item"><span>📱 ${c.name} <span class="mono">(${c.device_id_hex.slice(0,8)})</span></span><button class="btn btn-danger" style="padding:4px 9px;font-size:0.78rem;" onclick="revokeClient('${c.device_id_hex}')">Revoke</button></div>`
+    ).join('') || '<div class="hint">Belum ada perangkat yang di-pair.</div>';
+  } catch (e) {}
+}
+
+async function saveSetting(patch) {
+  await fetch('/api/settings', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(patch) });
+  refresh();
+}
+async function togglePause() { await saveSetting({ audio_paused: !pausedState }); }
+async function openPairing() { await fetch('/api/pair/open', { method: 'POST' }); refresh(); }
+async function disconnectClient() { await fetch('/api/disconnect', { method: 'POST' }); refresh(); }
+async function revokeClient(id) {
+  await fetch('/api/revoke', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({device_id_hex: id}) });
+  refresh();
+}
+async function protectUsbMetric() {
+  document.getElementById('metricMsg').textContent = 'Meminta izin Administrator Windows (UAC)...';
+  const r = await fetch('/api/usb-metric-protect', { method: 'POST' });
+  const j = await r.json();
+  document.getElementById('metricMsg').textContent = j.ok ? ('✅ ' + j.message) : ('❌ ' + (j.error || 'Gagal'));
+}
+
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>

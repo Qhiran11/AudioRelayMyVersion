@@ -1,0 +1,30 @@
+# Rust build artifacts
+/target
+**/target
+/dist
+Cargo.lock
+
+# Android & Gradle build artifacts
+android/app/.gradle/
+android/app/build/
+android/app/app/build/
+android/app/local.properties
+android/app/.idea/
+android/app/*.iml
+android/app/app/src/main/jniLibs/**/*.so
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+*.tmp
+
+# Local runtime config / secrets
+*.key
+soundbridge_config.json
